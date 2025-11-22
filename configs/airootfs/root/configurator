@@ -279,6 +279,8 @@ else
   kernel_choice="linux"
 fi
 
+# TODO format disk here instead of below with LVM partitions and an encrypted home as in the grok conversation.
+
 cat <<-_EOF_ >user_configuration.json
 {
     "app_config": null,

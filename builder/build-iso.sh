@@ -7,11 +7,15 @@ pacman-key --init
 pacman --noconfirm -Sy archlinux-keyring
 pacman --noconfirm -Sy archiso git sudo base-devel jq grub
 
+echo -- $LINENO --
+
 # Install omarchy-keyring for package verification during build
 # The [omarchy] repo is defined in /configs/pacman-online.conf with SigLevel = Optional TrustAll
 pacman --config /configs/pacman-online.conf --noconfirm -Sy omarchy-keyring
+echo -- $LINENO --
 pacman-key --populate omarchy
 
+echo -- $LINENO --
 # Setup build locations
 build_cache_dir="/var/cache"
 offline_mirror_dir="$build_cache_dir/airootfs/var/cache/omarchy/mirror/offline"
@@ -37,6 +41,7 @@ else
   git clone -b $OMARCHY_INSTALLER_REF https://github.com/$OMARCHY_INSTALLER_REPO.git "$build_cache_dir/airootfs/root/omarchy"
 fi
 
+echo -- $LINENO --
 # Make log uploader available in the ISO too
 mkdir -p "$build_cache_dir/airootfs/usr/local/bin/"
 cp "$build_cache_dir/airootfs/root/omarchy/bin/omarchy-upload-log" "$build_cache_dir/airootfs/usr/local/bin/omarchy-upload-log"
@@ -56,6 +61,7 @@ NODE_SHA=$(echo "$NODE_SHASUMS" | grep "linux-x64.tar.gz" | awk '{print $1}')
 # Download the tarball
 curl -fsSL "$NODE_DIST_URL/$NODE_FILENAME" -o "/tmp/$NODE_FILENAME"
 
+echo -- $LINENO --
 # Verify SHA256 checksum
 echo "$NODE_SHA /tmp/$NODE_FILENAME" | sha256sum -c - || {
     echo "ERROR: Node.js checksum verification failed!"
@@ -63,24 +69,32 @@ echo "$NODE_SHA /tmp/$NODE_FILENAME" | sha256sum -c - || {
 }
 
 # Copy to ISO
+echo -- $LINENO --
 mkdir -p "$build_cache_dir/airootfs/opt/packages/"
 cp "/tmp/$NODE_FILENAME" "$build_cache_dir/airootfs/opt/packages/"
 
+echo -- $LINENO --
 # Add our additional packages to packages.x86_64
 arch_packages=(linux-t2 git gum jq openssl plymouth tzupdate omarchy-keyring)
 printf '%s\n' "${arch_packages[@]}" >>"$build_cache_dir/packages.x86_64"
 
+echo -- $LINENO --
 # Build list of all the packages needed for the offline mirror
 all_packages=($(cat "$build_cache_dir/packages.x86_64"))
 all_packages+=($(grep -v '^#' "$build_cache_dir/airootfs/root/omarchy/install/omarchy-base.packages" | grep -v '^$'))
 all_packages+=($(grep -v '^#' "$build_cache_dir/airootfs/root/omarchy/install/omarchy-other.packages" | grep -v '^$'))
 all_packages+=($(grep -v '^#' /builder/archinstall.packages | grep -v '^$'))
 
+echo -- $LINENO --
 # Download all the packages to the offline mirror inside the ISO
 mkdir -p /tmp/offlinedb
+echo -- $LINENO --
+cat /etc/pacman.conf
 pacman --config /configs/pacman-online.conf --noconfirm -Syw "${all_packages[@]}" --cachedir $offline_mirror_dir/ --dbpath /tmp/offlinedb
+echo -- $LINENO --
 repo-add --new "$offline_mirror_dir/offline.db.tar.gz" "$offline_mirror_dir/"*.pkg.tar.zst
 
+echo -- $LINENO --
 # Create a symlink to the offline mirror instead of duplicating it.
 # mkarchiso needs packages at /var/cache/omarchy/mirror/offline in the container,
 # but they're actually in $build_cache_dir/airootfs/var/cache/omarchy/mirror/offline
@@ -91,10 +105,13 @@ ln -s "$offline_mirror_dir" "/var/cache/omarchy/mirror/offline"
 # same config when booted
 cp $build_cache_dir/pacman.conf "$build_cache_dir/airootfs/etc/pacman.conf"
 
+echo -- $LINENO --
 # Finally, we assemble the entire ISO
 mkarchiso -v -w "$build_cache_dir/work/" -o "/out/" "$build_cache_dir/"
 
+echo -- $LINENO --
 # Fix ownership of output files to match host user
 if [ -n "$HOST_UID" ] && [ -n "$HOST_GID" ]; then
     chown -R "$HOST_UID:$HOST_GID" /out/
 fi
+echo -- $LINENO --

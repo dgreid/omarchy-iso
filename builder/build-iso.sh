@@ -79,9 +79,25 @@ all_packages+=($(grep -v '^#' "$build_cache_dir/airootfs/root/omarchy/install/om
 all_packages+=($(grep -v '^#' "$build_cache_dir/airootfs/root/omarchy/install/omarchy-other.packages" | grep -v '^$'))
 all_packages+=($(grep -v '^#' /builder/archinstall.packages | grep -v '^$'))
 
+# Include user-specific pacman packages in the offline mirror
+if [[ -n "${OMARCHY_USER:-}" ]]; then
+  user_pkg_file="$build_cache_dir/airootfs/root/omarchy/install/omarchy-${OMARCHY_USER}.packages"
+  if [[ -f "$user_pkg_file" ]]; then
+    all_packages+=($(grep -v '^#' "$user_pkg_file" | grep -v '^$'))
+  fi
+fi
+
 # Download all the packages to the offline mirror inside the ISO
 mkdir -p /tmp/offlinedb
 pacman --config /configs/pacman-online-${OMARCHY_MIRROR}.conf --noconfirm -Syw "${all_packages[@]}" --cachedir $offline_mirror_dir/ --dbpath /tmp/offlinedb
+# Build AUR packages and add to offline mirror
+if [[ -n "${OMARCHY_USER:-}" ]]; then
+  aur_pkg_file="$build_cache_dir/airootfs/root/omarchy/install/omarchy-${OMARCHY_USER}-aur.packages"
+  if [[ -f "$aur_pkg_file" ]]; then
+    /builder/build-aur.sh "$aur_pkg_file" "$offline_mirror_dir"
+  fi
+fi
+
 repo-add --new "$offline_mirror_dir/offline.db.tar.gz" "$offline_mirror_dir/"*.pkg.tar.zst
 
 # Create a symlink to the offline mirror instead of duplicating it.
